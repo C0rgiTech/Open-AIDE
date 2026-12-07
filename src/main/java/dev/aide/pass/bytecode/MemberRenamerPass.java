@@ -238,7 +238,7 @@ public class MemberRenamerPass {
             for (ClassMetadataEntry classEntryCur : this.main.classes.values()) {
                 if ((classEntryCur.getClassNode().access & 8192) == 0) {
                     for (FieldNode fieldNode : classEntryCur.getClassNode().fields) {
-                        if (this.hasValuesField(classEntryCur, fieldNode)) {
+                        if (this.shouldRename(classEntryCur, fieldNode)) {
                             String entryNameCur = classEntryCur.getName() + Main.runtimeMemberNames[4] + fieldNode.name + Main.runtimeMemberNames[5] + fieldNode.desc;
                             String report = this.buildMappingReport();
                             this.methodMappings.put(entryNameCur, report);
@@ -1733,7 +1733,12 @@ public class MemberRenamerPass {
         }
     }
 
-    private boolean hasValuesField(ClassMetadataEntry context, FieldNode fieldNode) {
+    private boolean shouldRename(ClassMetadataEntry context, FieldNode fieldNode) {
+        AideLogger.debug("ClassWrapper: " + context.getName() + ", fieldNode " + fieldNode.name + ":" + fieldNode.desc);
+        if (fieldNode.name.equals("$assertionsDisabled")) {
+            AideLogger.debug("FieldNode is $assertionsDisabled, it should not be renamed!");
+            return false;
+        }
         if (this.targetClassNames != null && !this.targetClassNames.contains(context.getName())) {
             return false;
         } else if ((fieldNode.access & 16) != 0 && (fieldNode.access & 8) != 0 && fieldNode.name.equals(fieldNode.name.toUpperCase())) {

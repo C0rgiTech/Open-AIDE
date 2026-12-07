@@ -80,3 +80,7 @@ a114(With a little help from degraded ChatGPT)
 ## Configuration missing some keys
 
 > Fixed by using GSON's JSON serialization & deserialization.
+
+## Renames `$assertionsDisabled` field.
+
+> Fixed by changing `shouldRename` method.
