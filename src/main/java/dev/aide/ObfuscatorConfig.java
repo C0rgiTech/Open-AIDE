@@ -600,6 +600,7 @@ public class ObfuscatorConfig {
         public MethodProtection methodProtection = new MethodProtection();
         public Audit audit = new Audit();
         public AntiAgent antiAgent = new AntiAgent();
+        public Android android = new Android();
 
         // Runtime state that is not part of the JSON document.
         public transient Set<String> registeredConfigSections = new HashSet<>();
@@ -901,5 +902,40 @@ public class ObfuscatorConfig {
         public String errorMessage =
                 "Java Agent detected. Obfuscation aborted for security reasons.";
         public boolean strict;
+    }
+
+    /**
+     * Android input/output settings.
+     *
+     * <p>{@code .apk} and {@code .dex} inputs are converted to JVM class files with
+     * dex2jar, obfuscated by the regular pipeline, and reassembled with the Android
+     * SDK {@code d8} tool. {@code d8} and {@code android.jar} are discovered through
+     * this section, {@code AIDE_D8}/{@code ANDROID_HOME} and the usual SDK locations.
+     */
+    public static class Android implements ConfigSection {
+        /** Handle {@code .apk}/{@code .dex} inputs. */
+        public boolean enable = true;
+        /** Explicit path to {@code d8} (or {@code d8.bat}); empty means auto-detect. */
+        public String d8Path = "";
+        /** Explicit path to {@code android.jar}; empty means auto-detect. */
+        public String androidJarPath = "";
+        /** {@code d8 --min-api} value. */
+        public int minApi = 21;
+        /** Class names that must never be renamed (dot or slash form). */
+        public List<String> preservedClasses = new ArrayList<>();
+        /** Always keep the classes referenced from AndroidManifest/resources. */
+        public boolean preserveManifestClasses = true;
+        /** Signing settings applied to the rebuilt APK. */
+        public Sign sign = new Sign();
+
+        public static class Sign implements ConfigSection {
+            public boolean enable;
+            public String keystore = "";
+            public String alias = "";
+            /** Environment variable holding the keystore password. */
+            public String storePasswordEnv = "AIDE_ANDROID_STORE_PASS";
+            /** Environment variable holding the key password. */
+            public String keyPasswordEnv = "AIDE_ANDROID_KEY_PASS";
+        }
     }
 }

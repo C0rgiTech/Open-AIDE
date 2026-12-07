@@ -1,5 +1,8 @@
 package dev.aide;
 
+import dev.aide.android.AndroidInputLoader;
+import dev.aide.android.AndroidOutputWriter;
+import dev.aide.android.AndroidWorkspace;
 import dev.aide.license.LicenseApiClient;
 import dev.aide.license.LicenseFileStore;
 import dev.aide.license.SystemFingerprintReader;
@@ -110,6 +113,16 @@ public class Main {
     };
     private static final long MIN_TEMP_ROOT_FREE_BYTES = 2147483648L;
     private static final List<String> AGENT_INDICATORS = Arrays.asList("-javaagent", "-agentlib", "-agentpath", "-Xrunjdwp");
+    /**
+     * Types whose methods cannot be renamed implicitly through inheritance: they are
+     * external to the input but define no callback methods the framework invokes by name.
+     */
+    private static final Set<String> ANDROID_IGNORED_ANCESTORS = Set.of(
+            "java/lang/Object",
+            "java/io/Serializable",
+            "java/lang/Cloneable",
+            "java/lang/annotation/Annotation",
+            "kotlin/jvm/internal/markers/KMappedMarker");
     private static final int FILE_LOCK_RETRY_SLEEP_MS = 1000;
     private static final int AIDE_APP_ID = 1;
     private static final int MAX_FILE_LOCK_RETRIES = 5;
@@ -130,6 +143,8 @@ public class Main {
     private MemberRenamerPass renamerPass;
     private volatile String licensePlanName = "";
     private NativeAssetRemapper nativeAssetRemapper;
+    private AndroidWorkspace androidWorkspace;
+    private final Map<String, Boolean> androidExternalAncestorCache = new HashMap<>();
     private TrampolineObfuscationPass trampolinePass;
     private MainMethodProtector mainMethodProtector;
     private volatile String licenseExpiryText = "";
@@ -679,7 +694,12 @@ public class Main {
             AideLogger.phase("Constant Encryption");
             new ConstantEncryptionPass(this).runConstantEncryption();
         }
-        if (this.config.data.nativeConfig.enable) {
+        if (this.config.data.nativeConfig.enable && this.isAndroidMode()) {
+            AideLogger.warn(
+                    "Native/JNI obfuscation targets desktop JVM loading and is skipped for Android inputs; "
+                            + "dex-level passes still run");
+        }
+        if (this.config.data.nativeConfig.enable && !this.isAndroidMode()) {
             if (this.config.data.methodProtection.enable) {
                 AideLogger.phase("Main Method Protection");
                 this.mainMethodProtector = new MainMethodProtector(this);
@@ -1312,23 +1332,35 @@ public class Main {
         AideLogger.info("Loading Aide Obfuscator...");
         AideLogger.info("Using config file: {}", configPath);
         AideLogger.startSpinner();
-        AideLogger.setCurrentTask("Loading input JAR...");
-        this.jarWriter.refreshManifestFromFile();
-        this.jarWriter.warnMissingLibraries();
-        AideLogger.info("Loaded {} classes from input", this.classes.size());
+        AideLogger.setCurrentTask("Loading input...");
+        if (AndroidInputLoader.isAndroidArtifact(this.config.data.inputJarPath)) {
+            AideLogger.phase("Android Input");
+            this.androidWorkspace = AndroidInputLoader.load(this);
+            AideLogger.info("Loaded {} Android classes from input", this.classes.size());
+        } else {
+            AideLogger.setCurrentTask("Loading input JAR...");
+            this.jarWriter.refreshManifestFromFile();
+            this.jarWriter.warnMissingLibraries();
+            AideLogger.info("Loaded {} classes from input", this.classes.size());
+        }
         AideLogger.stopSpinnerInternal();
-        if (this.config.data.preInjection.enable) {
+        if (this.config.data.preInjection.enable && !this.isAndroidMode()) {
             AideLogger.phase("Pre-Injection");
             this.nativeAssetRemapper = new NativeAssetRemapper(this);
             this.nativeAssetRemapper.preinjectSupportClasses();
         }
         this.runObfuscationPipeline();
         this.computeProcessTargetItem();
-        if (new File(this.config.data.outputJarPath).exists()) {
-            this.prepareOutputDirectory();
+        if (this.isAndroidMode()) {
+            AideLogger.setCurrentTask("Saving output APK/DEX...");
+            AndroidOutputWriter.write(this);
+        } else {
+            if (new File(this.config.data.outputJarPath).exists()) {
+                this.prepareOutputDirectory();
+            }
+            AideLogger.setCurrentTask("Saving output JAR...");
+            this.jarWriter.runWithFailurePath();
         }
-        AideLogger.setCurrentTask("Saving output JAR...");
-        this.jarWriter.runWithFailurePath();
         if (this.config.data.renamer.printMappings) {
             AideLogger.info("Writing enhanced mappings...");
             this.renamerPass.writeOutput(this.nativePipeline, this.jarWriter);
@@ -1339,6 +1371,74 @@ public class Main {
         this.noOpHook();
         if (System.getenv("AIDE_KEEP_TMP") == null) {
             this.noOpHook(this.tempWorkingDir);
+        }
+    }
+
+    /** True when the current input was read through the Android (apk/dex) path. */
+    public boolean isAndroidMode() {
+        return this.androidWorkspace != null;
+    }
+
+    public AndroidWorkspace getAndroidWorkspace() {
+        return this.androidWorkspace;
+    }
+
+    /**
+     * Class names referenced by {@code AndroidManifest.xml}, resources or configuration;
+     * the Android runtime resolves them by name, so they must not be renamed.
+     */
+    public boolean isPreservedAndroidClass(String internalName) {
+        return this.androidWorkspace != null
+                && internalName != null
+                && this.androidWorkspace.preservedClasses.contains(internalName);
+    }
+
+    /**
+     * True when the class inherits from a type that is not part of the input.
+     *
+     * <p>Those types live in the Android framework, so their method names are fixed by
+     * the platform. Renaming an override (for example {@code Activity.onCreate}) would
+     * silently break framework callbacks, so all instance methods of such classes keep
+     * their original names on Android inputs.
+     */
+    public boolean hasExternalAndroidAncestor(ClassMetadataEntry entry) {
+        if (this.androidWorkspace == null || entry == null) {
+            return false;
+        }
+        String name = entry.getName();
+        Boolean cached = this.androidExternalAncestorCache.get(name);
+        if (cached != null) {
+            return cached;
+        }
+        boolean external = false;
+        Deque<String> queue = new ArrayDeque<>();
+        Set<String> seen = new HashSet<>();
+        collectAncestors(entry, queue);
+        while (!queue.isEmpty()) {
+            String current = queue.poll();
+            if (!seen.add(current) || ANDROID_IGNORED_ANCESTORS.contains(current)) {
+                continue;
+            }
+            ClassMetadataEntry parent = this.classes.get(current);
+            if (parent == null) {
+                external = true;
+                break;
+            }
+            collectAncestors(parent, queue);
+        }
+        this.androidExternalAncestorCache.put(name, external);
+        return external;
+    }
+
+    private static void collectAncestors(ClassMetadataEntry entry, Deque<String> queue) {
+        if (entry.getClassNode() == null) {
+            return;
+        }
+        if (entry.getClassNode().superName != null) {
+            queue.add(entry.getClassNode().superName);
+        }
+        if (entry.getClassNode().interfaces != null) {
+            queue.addAll(entry.getClassNode().interfaces);
         }
     }
 }

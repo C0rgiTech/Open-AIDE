@@ -26,6 +26,7 @@
     <maven.shade.version>3.5.1</maven.shade.version>
     <junit.version>5.11.4</junit.version>
     <maven.surefire.version>3.5.2</maven.surefire.version>
+    <dex2jar.version>2.4.35</dex2jar.version>
   </properties>
 
   <repositories>
@@ -248,10 +249,12 @@
         </repository>
       </repositories>
       <dependencies>
+        <!-- dex2jar (pxb1988): dex -> ASM class conversion. dex2jar only converts in this
+             direction; d8 from the Android SDK is used to write dex again. -->
         <dependency>
           <groupId>de.femtopedia.dex2jar</groupId>
-          <artifactId>dex-tools</artifactId>
-          <version>2.4.35</version>
+          <artifactId>dex-translator</artifactId>
+          <version>${dex2jar.version}</version>
         </dependency>
       </dependencies>
     </profile>

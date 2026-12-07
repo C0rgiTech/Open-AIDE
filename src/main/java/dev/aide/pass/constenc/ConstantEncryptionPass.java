@@ -261,7 +261,7 @@ public class ConstantEncryptionPass {
             if (this.main.getRenamerPass() != null) {
                 Map map = this.main.getRenamerPass().getClassNameMappings();
                 if (map != null && !map.isEmpty()) {
-                    for (Entry entry : ((Map<?, ?>) map.entrySet()).entrySet()) {
+                    for (Entry entry : ((Map<?, ?>) map).entrySet()) {
                         this.mappingsTertiary.put((String) entry.getValue(), (String) entry.getKey());
                     }
 

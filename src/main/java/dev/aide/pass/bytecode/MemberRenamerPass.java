@@ -12,6 +12,7 @@ import dev.aide.util.AntWildcardMatcher;
 import dev.aide.util.TaskRetryExecutor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
@@ -488,6 +489,14 @@ public class MemberRenamerPass {
             return false;
         }
 
+        // On Android the framework calls overrides by their original name. Classes that
+        // inherit from types outside the input keep all overridable instance methods.
+        if (this.main.isAndroidMode()
+                && (methodNode.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0
+                && this.main.hasExternalAndroidAncestor(context)) {
+            return true;
+        }
+
         if (PRESERVED_METHODS.contains(methodNode.name)) {
             return false;
         }
@@ -700,6 +709,11 @@ public class MemberRenamerPass {
     }
 
     private boolean hasPrefix(ClassMetadataEntry context) {
+        if (this.main.isPreservedAndroidClass(context.getName())) {
+            AideLogger.debug("Preserving Android manifest/resource class {}", context.getName());
+            return false;
+        }
+
         if (!this.config.data.renamerClassFilterEnabled) {
             return false;
         }
@@ -1733,8 +1747,19 @@ public class MemberRenamerPass {
         }
     }
 
+    /**
+     * Fields the Android framework looks up by their literal name
+     * ({@code Parcelable.Creator} uses {@code CREATOR}).
+     */
+    private static boolean isAndroidReflectionField(String name) {
+        return "CREATOR".equals(name) || "CREATOR_PROVIDER".equals(name) || "serialVersionUID".equals(name);
+    }
+
     private boolean shouldRename(ClassMetadataEntry context, FieldNode fieldNode) {
         AideLogger.debug("ClassWrapper: " + context.getName() + ", fieldNode " + fieldNode.name + ":" + fieldNode.desc);
+        if (this.main.isAndroidMode() && isAndroidReflectionField(fieldNode.name)) {
+            return false;
+        }
         if (fieldNode.name.equals("$assertionsDisabled")) {
             AideLogger.debug("FieldNode is $assertionsDisabled, it should not be renamed!");
             return false;

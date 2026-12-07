@@ -24,6 +24,59 @@ Rebuilt from `aide-obfuscator.jar`
 
 Config system uses JSON exclusively (Gson); legacy YAML files are converted with `tools/yaml_to_json.py`.
 
+## Android support
+
+Inputs whose name ends in `.apk` or `.dex` are read with
+[dex2jar](https://github.com/pxb1988/dex2jar) (`de.femtopedia.dex2jar:dex-translator`):
+every root-level `classes*.dex` entry is converted to JVM classes, the rest of the APK is
+kept as resources. The normal dex-level passes (renamer, control-flow flattening, constant
+encryption, ...) then run on those classes, and the result is written back with the Android
+SDK `d8` tool, so dalvik bytecode is not hand-assembled and smali/dexlib2 is not involved.
+
+```bash
+java -jar aide-obfuscator.jar config.json
+```
+
+```json
+{
+  "input": "./app.apk",
+  "output": "./app-obfuscated.apk",
+  "android": {
+    "enable": true,
+    "d8_path": "",
+    "android_jar_path": "",
+    "min_api": 21,
+    "preserved_classes": [],
+    "preserve_manifest_classes": true,
+    "sign": {
+      "enable": false,
+      "keystore": "",
+      "alias": "",
+      "store_password_env": "AIDE_ANDROID_STORE_PASS",
+      "key_password_env": "AIDE_ANDROID_KEY_PASS"
+    }
+  }
+}
+```
+
+* `d8` and `android.jar` are auto-detected from `android.d8_path` / `android.android_jar_path`,
+  `AIDE_D8` / `AIDE_ANDROID_JAR`, `ANDROID_HOME` / `ANDROID_SDK_ROOT`, the usual SDK
+  install locations, and `PATH`. The Android SDK build-tools are therefore required for
+  output, but not for jar input.
+* A `.dex` input produces a `.dex` output (set `output` to a `.dex` path); an `.apk` input
+  produces a rebuilt APK. Multiple dex files are emitted when `d8` has to split.
+* Classes the platform resolves by name are never renamed: everything referenced from
+  `AndroidManifest.xml` / resource XML (including relative names such as `.MainActivity`),
+  `android.preserved_classes`, fields such as `CREATOR`/`serialVersionUID`, and overridable
+  instance methods of classes whose superclass/interface is outside the input (framework
+  callbacks such as `Activity.onCreate`).
+* `native_config` (JNI/Zig) is skipped for Android inputs with a warning: its loader targets
+  desktop JVM `System.loadLibrary` and does not package `.so` files per ABI. Dex-level
+  passes still apply.
+* Output APKs are unsigned unless `android.sign.enable` is set; passwords are read from the
+  configured environment variables, never from the JSON file. `resources.arsc` and `lib/**/*.so`
+  entries are written uncompressed and aligned so `zipalign`/installation checks pass.
+
 # Todo:
 
 fix antidebug blocking renaming itself to javaagent.jar.
@@ -84,3 +137,7 @@ a114(With a little help from degraded ChatGPT)
 ## Renames `$assertionsDisabled` field.
 
 > Fixed by changing `shouldRename` method.
+
+## Original AIDE 1.2.1 bundled android stuffs and never used
+
+> Fixed by implementing android support
