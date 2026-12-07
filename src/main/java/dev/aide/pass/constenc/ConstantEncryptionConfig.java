@@ -1,7 +1,8 @@
 package dev.aide.pass.constenc;
 
-import java.util.List;
 import dev.aide.util.AntWildcardMatcher;
+
+import java.util.List;
 
 /**
  * Constant-encryption settings.
@@ -38,7 +39,9 @@ public record ConstantEncryptionConfig(
         EncryptionLevel level
 ) {
 
-    /** Convenience constructor used by the configuration loader. */
+    /**
+     * Convenience constructor used by the configuration loader.
+     */
     public ConstantEncryptionConfig(boolean flag, String text, String textAlt, int count,
                                     int countAlt, boolean flagAlt, boolean flag2,
                                     List<String> items, List<String> itemsAlt,
@@ -47,7 +50,9 @@ public record ConstantEncryptionConfig(
                 500, 60000, true, level);
     }
 
-    /** Convenience constructor that defaults the level to {@link EncryptionLevel#MEDIUM}. */
+    /**
+     * Convenience constructor that defaults the level to {@link EncryptionLevel#MEDIUM}.
+     */
     public ConstantEncryptionConfig(boolean flag, String text, String textAlt, int count,
                                     int countAlt, boolean flagAlt, boolean flag2,
                                     List<String> items, List<String> itemsAlt) {

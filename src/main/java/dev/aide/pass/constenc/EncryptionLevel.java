@@ -37,30 +37,6 @@ public enum EncryptionLevel {
         this.flag = mbaLayer;
     }
 
-    /** Which caller identity check the pass performs for this profile. */
-    public EncryptionLevel.ConstantRangeMode callerCheck() {
-        return this.encryptionLevel;
-    }
-
-    /** Whether decrypted constants may be cached for this profile. */
-    public boolean cacheEnabled() {
-        return this.flagSecondary;
-    }
-
-    /** Whether the XTEA rounds below are applied. */
-    public boolean useXtea() {
-        return this.flagTertiary;
-    }
-
-    public int xteaRounds() {
-        return this.indexOrCount;
-    }
-
-    /** Whether the MBA layer is applied on top of the XTEA round. */
-    public boolean mbaLayer() {
-        return this.flag;
-    }
-
     /**
      * Parses a configured level name, falling back to the supplied default.
      * Restored from {@code aide.ILi.o1.I0iO0(String, o1)} (bytecode: null/blank guard,
@@ -81,7 +57,41 @@ public enum EncryptionLevel {
         return fallback;
     }
 
-    /** Caller-check strictness of a profile. */
+    /**
+     * Which caller identity check the pass performs for this profile.
+     */
+    public EncryptionLevel.ConstantRangeMode callerCheck() {
+        return this.encryptionLevel;
+    }
+
+    /**
+     * Whether decrypted constants may be cached for this profile.
+     */
+    public boolean cacheEnabled() {
+        return this.flagSecondary;
+    }
+
+    /**
+     * Whether the XTEA rounds below are applied.
+     */
+    public boolean useXtea() {
+        return this.flagTertiary;
+    }
+
+    public int xteaRounds() {
+        return this.indexOrCount;
+    }
+
+    /**
+     * Whether the MBA layer is applied on top of the XTEA round.
+     */
+    public boolean mbaLayer() {
+        return this.flag;
+    }
+
+    /**
+     * Caller-check strictness of a profile.
+     */
     public enum ConstantRangeMode {
         RANGE_ONLY,
         FULL,

@@ -1,5 +1,5 @@
 *.iml
 .idea/
-/run/config.json
+/run/
 dependency-reduced-pom.xml
 /target/

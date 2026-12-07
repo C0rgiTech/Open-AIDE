@@ -76,3 +76,7 @@ a114(With a little help from degraded ChatGPT)
 ## Does not rename methods/fields being accessed using reflection
 
 > Keeping it as a feature™
+ 
+## Configuration missing some keys
+
+> Fixed by using GSON's JSON serialization & deserialization.

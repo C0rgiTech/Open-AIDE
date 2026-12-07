@@ -1,19 +1,19 @@
 package dev.aide.pass.bytecode;
 
 public interface LegacyObfuscationProfile {
-   boolean checkThresholdOrConditionAlt();
+    boolean checkThresholdOrConditionAlt();
 
-   String formatOutputTextAlt();
+    String formatOutputTextAlt();
 
-   String formatOutputText();
+    String formatOutputText();
 
-   long computeLongResult();
+    long computeLongResult();
 
-   boolean checkThresholdOrConditionSecondary();
+    boolean checkThresholdOrConditionSecondary();
 
-   String formatOutputTextSecondary();
+    String formatOutputTextSecondary();
 
-   void computeProcessTargetItem(boolean flag);
+    void computeProcessTargetItem(boolean flag);
 
-   boolean checkThresholdOrCondition();
+    boolean checkThresholdOrCondition();
 }

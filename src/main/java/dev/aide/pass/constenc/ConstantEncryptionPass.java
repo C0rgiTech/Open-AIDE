@@ -28,7 +28,6 @@ public class ConstantEncryptionPass {
     private final Map<String, String> mappingsTertiary;
     private final AntWildcardMatcher filterMatcher;
     private final Main main;
-    private String nameOrTagSecondary;
     private final AtomicInteger counter;
     private final ConstantPoolBuffer constantPool;
     private final List<Long> entries;
@@ -36,12 +35,13 @@ public class ConstantEncryptionPass {
     private final AtomicInteger counterAuxiliary;
     private final Map<String, Integer> mappings;
     private final Map<String, Boolean> mappingsSecondary;
-    private String nameOrTag;
     private final SecureRandom secureRandom = new SecureRandom();
     private final AtomicInteger counterBackup;
     private final List<long[]> entriesTertiary;
     private final AtomicInteger counterQuaternary;
     private final ObfuscatorConfig config;
+    private String nameOrTagSecondary;
+    private String nameOrTag;
 
     public ConstantEncryptionPass(Main obfuscator) {
         this.constantPool = new ConstantPoolBuffer();
@@ -60,19 +60,11 @@ public class ConstantEncryptionPass {
         this.counterTertiary = new AtomicInteger(0);
         this.main = obfuscator;
         this.config = obfuscator.getConfig();
-        this.filterMatcher = AntWildcardMatcher.resolveAntWildcardMatcher(this.config.getGlobalFilters(), this.config.getConstEncryptFilters(), true);
+        this.filterMatcher = AntWildcardMatcher.resolveAntWildcardMatcher(this.config.data.filters, this.config.data.constEncrypt.filters, true);
 
         for (int idx = 0; idx < 4; idx++) {
             this.seedWords[idx] = this.secureRandom.nextLong();
         }
-    }
-
-    private String ensureRvaDataLoaded() {
-        if (this.nameOrTag == null) {
-            this.isRvaDataClass();
-        }
-
-        return this.nameOrTag;
     }
 
     public static boolean parseTypeMarkerSuffix(String text) {
@@ -99,6 +91,14 @@ public class ConstantEncryptionPass {
         }
     }
 
+    private String ensureRvaDataLoaded() {
+        if (this.nameOrTag == null) {
+            this.isRvaDataClass();
+        }
+
+        return this.nameOrTag;
+    }
+
     private String ensureRvaDataLoadedAlt() {
         if (this.nameOrTagSecondary == null) {
             this.isRvaDataClass();
@@ -109,7 +109,7 @@ public class ConstantEncryptionPass {
 
     private synchronized void isRvaDataClass() {
         if (this.nameOrTag == null) {
-            if (this.config.isPreInjectionEnabled() && this.main.getNativeAssetRemapper() != null) {
+            if (this.config.data.preInjection.enable && this.main.getNativeAssetRemapper() != null) {
                 String text = this.main.getNativeAssetRemapper().getEncryptionMasterName();
                 if (text != null && !text.isEmpty()) {
                     this.nameOrTag = text;
@@ -139,7 +139,7 @@ public class ConstantEncryptionPass {
 
     private boolean shouldProcess(ClassMetadataEntry context) {
         String name = context.getName();
-        if (this.config.isPreInjectionEnabled() && this.main.getNativeAssetRemapper() != null) {
+        if (this.config.data.preInjection.enable && this.main.getNativeAssetRemapper() != null) {
             if (NativeAssetRemapper.isLegacyAideClass(name)) {
                 return false;
             }
@@ -194,13 +194,13 @@ public class ConstantEncryptionPass {
                         true,
                         textNext,
                         textCur,
-                        this.config.getConstEncryptMinStringLength(),
-                        this.config.getConstEncryptMaxStringLength(),
-                        this.config.isConstEncryptStringsEnabled(),
-                        this.config.isConstEncryptNumbersEnabled(),
-                        this.config.getGlobalFilters(),
-                        this.config.getConstEncryptFilters(),
-                        this.config.getConstEncryptLevel()
+                        this.config.data.constEncrypt.minStringLength,
+                        this.config.data.constEncrypt.maxStringLength,
+                        this.config.data.constEncrypt.encryptStrings,
+                        this.config.data.constEncrypt.encryptNumbers,
+                        this.config.data.filters,
+                        this.config.data.constEncrypt.filters,
+                        this.config.data.constEncryptLevel
                 ),
                 this.constantPool,
                 this.filterMatcher,
@@ -224,12 +224,12 @@ public class ConstantEncryptionPass {
 
     private void computeProcessTargetItem() {
         String text = this.ensureRvaDataLoaded();
-        if (this.config.isPreInjectionEnabled() && this.main.getNativeAssetRemapper() != null) {
+        if (this.config.data.preInjection.enable && this.main.getNativeAssetRemapper() != null) {
             this.computeProcessTargetItem(text);
         }
 
         ClassEntryConsumer classEntryConsumer = (textAlt, classEntry) -> this.main.getClasses().put(textAlt, classEntry);
-        EncryptionServiceGenerator encryptionServiceGenerator = new EncryptionServiceGenerator(text, classEntryConsumer, this.entriesTertiary, this.entries, this.entriesSecondary, this.seedWords, this.constantPool.readSharedNativeStateAlt(), this.config.getConstEncryptLevel(), this.config.getEntries());
+        EncryptionServiceGenerator encryptionServiceGenerator = new EncryptionServiceGenerator(text, classEntryConsumer, this.entriesTertiary, this.entries, this.entriesSecondary, this.seedWords, this.constantPool.readSharedNativeStateAlt(), this.config.data.constEncryptLevel, this.config.data.entries);
         encryptionServiceGenerator.emitGeneratedClass();
         RvaDataClassGenerator rvaDataClassGenerator = new RvaDataClassGenerator(text, classEntryConsumer);
 
@@ -244,7 +244,7 @@ public class ConstantEncryptionPass {
     }
 
     public synchronized void runConstantEncryption() {
-        if (this.config.isConstEncryptEnabled()) {
+        if (this.config.data.constEncrypt.enable) {
             this.isRvaDataClass();
             AideLogger.info("Starting constant encryption...");
             AideLogger.info("EncryptionService class: {}", this.ensureRvaDataLoaded());
@@ -298,7 +298,7 @@ public class ConstantEncryptionPass {
 
             TaskRetryExecutor.runTaskWithRetry(
                     toProcess.entrySet(),
-                    this.config.getParallelThreads(),
+                    this.config.data.parallelThreads,
                     "ConstEncrypt",
                     obj -> {
                         String textCur = obj.getKey();

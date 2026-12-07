@@ -24,6 +24,8 @@
     <gson.version>2.11.0</gson.version>
     <annotations.version>26.0.1</annotations.version>
     <maven.shade.version>3.5.1</maven.shade.version>
+    <junit.version>5.11.4</junit.version>
+    <maven.surefire.version>3.5.2</maven.surefire.version>
   </properties>
 
   <repositories>
@@ -86,6 +88,14 @@
       <version>${lombok.version}</version>
       <scope>provided</scope>
     </dependency>
+
+    <!-- Test engine -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -100,7 +110,6 @@
           <target>17</target>
           <encoding>UTF-8</encoding>
           <compilerArgs>
-            <arg>--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED</arg>
             <arg>-Xlint:unchecked</arg>
           </compilerArgs>
           <annotationProcessorPaths>
@@ -111,6 +120,13 @@
             </path>
           </annotationProcessorPaths>
         </configuration>
+      </plugin>
+
+      <!-- Maven Surefire Plugin for unit tests -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${maven.surefire.version}</version>
       </plugin>
 
       <!-- Maven Shade Plugin for creating fat JAR -->

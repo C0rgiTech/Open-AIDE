@@ -3,15 +3,15 @@ package dev.aide.pass.bytecode;
 import java.util.List;
 
 public interface LegacyPassOptions {
-   List resolveList();
+    List resolveList();
 
-   boolean checkThresholdOrCondition();
+    boolean checkThresholdOrCondition();
 
-   void computeProcessTargetItem(boolean flag);
+    void computeProcessTargetItem(boolean flag);
 
-   void computeProcessTargetItem(List list);
+    void computeProcessTargetItem(List list);
 
-   void computeProcessTargetItem(String text);
+    void computeProcessTargetItem(String text);
 
-   int computeIntResult();
+    int computeIntResult();
 }

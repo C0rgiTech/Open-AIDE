@@ -1,14 +1,14 @@
 package dev.aide.pass.constenc;
 
-import org.objectweb.asm.*;
-import org.objectweb.asm.commons.GeneratorAdapter;
-import org.objectweb.asm.commons.Method;
-import org.objectweb.asm.tree.*;
 import dev.aide.Main;
 import dev.aide.model.ClassMetadataEntry;
 import dev.aide.util.AideLogger;
 import dev.aide.util.AntWildcardMatcher;
 import dev.aide.util.ThrowingAction;
+import org.objectweb.asm.*;
+import org.objectweb.asm.commons.GeneratorAdapter;
+import org.objectweb.asm.commons.Method;
+import org.objectweb.asm.tree.*;
 
 import java.io.IOException;
 import java.security.SecureRandom;
@@ -22,7 +22,6 @@ public class ConstantEncryptClassVisitor extends ClassVisitor {
     private final AtomicBoolean stateFlag;
     private final String nameOrTag;
     private final long[] seedWords;
-    private boolean flag;
     private final List<ConstantEncryptClassVisitor.EncryptedFieldSpec> entries = new ArrayList<>();
     private final AtomicInteger counterSecondary;
     private final String nameOrTagSecondary;
@@ -33,6 +32,7 @@ public class ConstantEncryptClassVisitor extends ClassVisitor {
     private final AntWildcardMatcher filterMatcher;
     private final AtomicInteger counter;
     private final ClassMetadataEntry classEntry;
+    private boolean flag;
 
     public ConstantEncryptClassVisitor(
             ClassWriter cw,
@@ -311,6 +311,10 @@ public class ConstantEncryptClassVisitor extends ClassVisitor {
         };
     }
 
+    private record EncryptedFieldSpec(String name, String descriptor, ConstantTokenKind type, long token) {
+
+    }
+
     private final class ClinitEncryptAdapter extends GeneratorAdapter {
         ClinitEncryptAdapter(int count, MethodVisitor mvAlt, int countAlt, String text, String textAlt) {
             super(count, mvAlt, countAlt, text, textAlt);
@@ -324,10 +328,6 @@ public class ConstantEncryptClassVisitor extends ClassVisitor {
                 ConstantEncryptClassVisitor.this.emitTrampolineCall(this, encryptedFieldSpec);
             }
         }
-    }
-
-    private record EncryptedFieldSpec(String name, String descriptor, ConstantTokenKind type, long token) {
-
     }
 
 }
