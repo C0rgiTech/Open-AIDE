@@ -229,7 +229,17 @@ public class ConstantEncryptionPass {
         }
 
         ClassEntryConsumer classEntryConsumer = (textAlt, classEntry) -> this.main.getClasses().put(textAlt, classEntry);
-        EncryptionServiceGenerator encryptionServiceGenerator = new EncryptionServiceGenerator(text, classEntryConsumer, this.entriesTertiary, this.entries, this.entriesSecondary, this.seedWords, this.constantPool.readSharedNativeStateAlt(), this.config.data.constEncryptLevel, this.config.data.entries);
+        EncryptionServiceGenerator encryptionServiceGenerator = new EncryptionServiceGenerator(text,
+                classEntryConsumer,
+                this.entriesTertiary,
+                this.entries,
+                this.entriesSecondary,
+                this.seedWords,
+                this.constantPool.readSharedNativeStateAlt(),
+                this.config.data.constEncryptLevel,
+                this.config.data.entries,
+                main.isAndroidMode()
+        );
         encryptionServiceGenerator.emitGeneratedClass();
         RvaDataClassGenerator rvaDataClassGenerator = new RvaDataClassGenerator(text, classEntryConsumer);
 

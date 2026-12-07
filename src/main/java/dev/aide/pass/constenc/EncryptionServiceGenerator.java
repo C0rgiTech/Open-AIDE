@@ -3,13 +3,12 @@ package dev.aide.pass.constenc;
 import dev.aide.Main;
 import dev.aide.model.ClassEntryConsumer;
 import dev.aide.model.ClassMetadataEntry;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.Label;
-import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.*;
 
 import java.util.Collections;
 import java.util.List;
+
+import static org.objectweb.asm.Opcodes.*;
 
 public class EncryptionServiceGenerator {
     private static final long PACK_XOR = -8306560040656073257L;
@@ -40,8 +39,19 @@ public class EncryptionServiceGenerator {
     private final long[] seedWords;
     private final EncryptionLevel encryptionLevel;
     private final String nameOrTag;
+    private final boolean android;
 
-    public EncryptionServiceGenerator(String text, ClassEntryConsumer classEntryConsumer, List<long[]> list, List<Long> listAlt, List<String> listNext, long[] longArray, List<ConstantTokenEntry> listCur, EncryptionLevel encryptionLevelAlt, List<String> listPrev) {
+    public EncryptionServiceGenerator(String text,
+                                      ClassEntryConsumer classEntryConsumer,
+                                      List<long[]> list,
+                                      List<Long> listAlt,
+                                      List<String> listNext,
+                                      long[] longArray,
+                                      List<ConstantTokenEntry> listCur,
+                                      EncryptionLevel encryptionLevelAlt,
+                                      List<String> listPrev,
+                                      boolean android
+    ) {
         this.nameOrTag = text;
         this.stateValue = classEntryConsumer;
         this.entries = list;
@@ -51,15 +61,9 @@ public class EncryptionServiceGenerator {
         this.seedWords = longArray;
         this.encryptionLevel = encryptionLevelAlt == null ? EncryptionLevel.HEAVY : encryptionLevelAlt;
         this.entriesQuaternary = listPrev == null ? Collections.emptyList() : listPrev;
+        this.android = android;
     }
 
-    public EncryptionServiceGenerator(String text, ClassEntryConsumer classEntryConsumer, List<long[]> list, List<String> listAlt, long[] longArray, EncryptionLevel encryptionLevelAlt) {
-        this(text, classEntryConsumer, list, repeatConstant(list), listAlt, longArray, Collections.emptyList(), encryptionLevelAlt, Collections.emptyList());
-    }
-
-    public EncryptionServiceGenerator(String text, ClassEntryConsumer classEntryConsumer, List<long[]> list, List<String> listAlt, long[] longArray) {
-        this(text, classEntryConsumer, list, repeatConstant(list), listAlt, longArray, Collections.emptyList(), EncryptionLevel.HEAVY, Collections.emptyList());
-    }
 
     private static int computeMixedHashInt(String text, String textAlt, int count, boolean flag, boolean flagAlt) {
         String[] strings = textAlt.split("\\*", -1);
@@ -1966,70 +1970,101 @@ public class EncryptionServiceGenerator {
     private void injectProbeRuntimeArgs(ClassWriter writer) {
         MethodVisitor mv = writer.visitMethod(10, "probeRuntimeArgs", "()J", null, null);
         mv.visitCode();
-        mv.visitInsn(9); // LCONST_0 (initialize result = 0L)
-        mv.visitVarInsn(55, 0); // LSTORE 0
+        if (android) {
+            Label goesWrong = new Label();
 
-        Label labelTryStart = new Label();
-        Label labelTryEnd = new Label();
-        Label labelCatch = new Label();
-        Label labelLoopHeader = new Label();
-        Label labelLoopEnd = new Label();
-        Label labelNotNull = new Label();
-        Label labelReturn = new Label();
+            mv.visitInsn(LCONST_0);
+            mv.visitVarInsn(LSTORE, 0);
 
-        mv.visitTryCatchBlock(labelTryStart, labelTryEnd, labelCatch, "java/lang/Throwable");
-        mv.visitLabel(labelTryStart);
+            mv.visitMethodInsn(INVOKESTATIC, "android/os/Debug", "waitingForDebugger", "()Z", false);
+            mv.visitJumpInsn(IFNE, goesWrong);
 
-        // ManagementFactory.getRuntimeMXBean()
-        mv.visitMethodInsn(184, "java/lang/management/ManagementFactory", "getRuntimeMXBean", "()Ljava/lang/management/RuntimeMXBean;", false);
+            mv.visitMethodInsn(INVOKESTATIC, "android/os/Debug", "isDebuggerConnected", "()Z", false);
+            mv.visitJumpInsn(IFNE, goesWrong);
 
-        // runtimeMXBean.getInputArguments() -> List
-        mv.visitMethodInsn(185, "java/lang/management/RuntimeMXBean", "getInputArguments", "()Ljava/util/List;", true);
 
-        // list.iterator() -> Iterator
-        mv.visitMethodInsn(185, "java/util/List", "iterator", "()Ljava/util/Iterator;", true);
-        mv.visitVarInsn(58, 2); // ASTORE 2 (store iterator)
+            // Nothing goes wrong:
 
-        mv.visitLabel(labelLoopHeader);
-        // iterator.hasNext()
-        mv.visitVarInsn(25, 2); // ALOAD 2
-        mv.visitMethodInsn(185, "java/util/Iterator", "hasNext", "()Z", true);
-        mv.visitJumpInsn(153, labelLoopEnd); // IFEQ (exit loop if false)
+            mv.visitVarInsn(LLOAD, 0);
+            mv.visitInsn(LRETURN);
 
-        // iterator.next()
-        mv.visitVarInsn(25, 2); // ALOAD 2
-        mv.visitMethodInsn(185, "java/util/Iterator", "next", "()Ljava/lang/Object;", true);
-        mv.visitVarInsn(58, 3); // ASTORE 3 (store current argument object)
+            // Something went wrong:
 
-        // if (arg == null) jump to labelNotNull (skip)
-        mv.visitVarInsn(25, 3); // ALOAD 3
-        mv.visitJumpInsn(198, labelNotNull); // IFNULL
+            mv.visitLabel(goesWrong);
+            mv.visitIntInsn(SIPUSH, 12339);
+            mv.visitInsn(I2L);
+            mv.visitVarInsn(LLOAD, 0);
+            mv.visitInsn(LOR);
+            mv.visitInsn(ARETURN);
+            mv.visitMaxs(0, 0);
+            mv.visitEnd();
 
-        // result += probeText(String.valueOf(arg))
-        mv.visitVarInsn(22, 0); // LLOAD 0
-        mv.visitVarInsn(25, 3); // ALOAD 3
-        mv.visitMethodInsn(184, "java/lang/String", "valueOf", "(Ljava/lang/Object;)Ljava/lang/String;", false);
-        mv.visitMethodInsn(184, this.nameOrTag, "probeText", "(Ljava/lang/String;)J", false);
-        mv.visitInsn(131); // LADD
-        mv.visitVarInsn(55, 0); // LSTORE 0
+        } else {
+            mv.visitInsn(9); // LCONST_0 (initialize result = 0L)
+            mv.visitVarInsn(55, 0); // LSTORE 0
 
-        mv.visitLabel(labelNotNull);
-        mv.visitJumpInsn(167, labelLoopHeader); // GOTO loopHeader
+            Label labelTryStart = new Label();
+            Label labelTryEnd = new Label();
+            Label labelCatch = new Label();
+            Label labelLoopHeader = new Label();
+            Label labelLoopEnd = new Label();
+            Label labelNotNull = new Label();
+            Label labelReturn = new Label();
 
-        mv.visitLabel(labelLoopEnd);
-        mv.visitLabel(labelTryEnd);
+            mv.visitTryCatchBlock(labelTryStart, labelTryEnd, labelCatch, "java/lang/Throwable");
+            mv.visitLabel(labelTryStart);
 
-        mv.visitJumpInsn(167, labelReturn); // GOTO return
+            // ManagementFactory.getRuntimeMXBean()
+            mv.visitMethodInsn(184, "java/lang/management/ManagementFactory", "getRuntimeMXBean", "()Ljava/lang/management/RuntimeMXBean;", false);
 
-        mv.visitLabel(labelCatch);
-        mv.visitVarInsn(58, 3); // ASTORE 3 (catch and ignore exception)
+            // runtimeMXBean.getInputArguments() -> List
+            mv.visitMethodInsn(185, "java/lang/management/RuntimeMXBean", "getInputArguments", "()Ljava/util/List;", true);
 
-        mv.visitLabel(labelReturn);
-        mv.visitVarInsn(22, 0); // LLOAD 0
-        mv.visitInsn(173); // LRETURN
+            // list.iterator() -> Iterator
+            mv.visitMethodInsn(185, "java/util/List", "iterator", "()Ljava/util/Iterator;", true);
+            mv.visitVarInsn(58, 2); // ASTORE 2 (store iterator)
 
-        mv.visitMaxs(0, 0);
-        mv.visitEnd();
+            mv.visitLabel(labelLoopHeader);
+            // iterator.hasNext()
+            mv.visitVarInsn(25, 2); // ALOAD 2
+            mv.visitMethodInsn(185, "java/util/Iterator", "hasNext", "()Z", true);
+            mv.visitJumpInsn(153, labelLoopEnd); // IFEQ (exit loop if false)
+
+            // iterator.next()
+            mv.visitVarInsn(25, 2); // ALOAD 2
+            mv.visitMethodInsn(185, "java/util/Iterator", "next", "()Ljava/lang/Object;", true);
+            mv.visitVarInsn(58, 3); // ASTORE 3 (store current argument object)
+
+            // if (arg == null) jump to labelNotNull (skip)
+            mv.visitVarInsn(25, 3); // ALOAD 3
+            mv.visitJumpInsn(198, labelNotNull); // IFNULL
+
+            // result += probeText(String.valueOf(arg))
+            mv.visitVarInsn(22, 0); // LLOAD 0
+            mv.visitVarInsn(25, 3); // ALOAD 3
+            mv.visitMethodInsn(184, "java/lang/String", "valueOf", "(Ljava/lang/Object;)Ljava/lang/String;", false);
+            mv.visitMethodInsn(184, this.nameOrTag, "probeText", "(Ljava/lang/String;)J", false);
+            mv.visitInsn(131); // LADD
+            mv.visitVarInsn(55, 0); // LSTORE 0
+
+            mv.visitLabel(labelNotNull);
+            mv.visitJumpInsn(167, labelLoopHeader); // GOTO loopHeader
+
+            mv.visitLabel(labelLoopEnd);
+            mv.visitLabel(labelTryEnd);
+
+            mv.visitJumpInsn(167, labelReturn); // GOTO return
+
+            mv.visitLabel(labelCatch);
+            mv.visitVarInsn(58, 3); // ASTORE 3 (catch and ignore exception)
+
+            mv.visitLabel(labelReturn);
+            mv.visitVarInsn(22, 0); // LLOAD 0
+            mv.visitInsn(173); // LRETURN
+
+            mv.visitMaxs(0, 0);
+            mv.visitEnd();
+        }
     }
 
     private void emitGeneratedClass(String text, String textArg, int count, int countArg, EncryptionServiceGenerator.ChunkMethodEmitter chunkMethodEmitter) {
