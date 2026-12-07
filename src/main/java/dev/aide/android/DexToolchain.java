@@ -9,11 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -123,10 +119,17 @@ public final class DexToolchain {
         AideLogger.info("Running {}: {}", tool, String.join(" ", command));
         Path log = Files.createTempFile("aide-" + tool + "-", ".log");
         try {
-            Process process = new ProcessBuilder(command)
+            ProcessBuilder processBuilder = new ProcessBuilder(command)
                     .redirectErrorStream(true)
-                    .redirectOutput(log.toFile())
-                    .start();
+                    .redirectOutput(log.toFile());
+
+            Map<String, String> env = processBuilder.environment();
+            env.remove("JAVA_HOME");
+            env.put("PATH",  System.getProperty("java.home") + "/bin/:" + env.get("PATH"));
+            env.put("JAVA_HOME", System.getProperty("java.home"));
+
+            Process process = processBuilder.start();
+
             boolean finished = process.waitFor(PROCESS_TIMEOUT_MINUTES, TimeUnit.MINUTES);
             if (!finished) {
                 process.destroyForcibly();

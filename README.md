@@ -141,3 +141,7 @@ a114(With a little help from degraded ChatGPT)
 ## Original AIDE 1.2.1 bundled android stuffs and never used
 
 > Fixed by implementing android support
+
+## 53a4c7a8 does not apply current JVM's setup to dex tools
+
+> Fixed in the commit mentioning this.
